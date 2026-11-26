@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridge Runner — Sky Courier</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #dff3ff;
+    text-shadow: 0 0 6px rgba(0, 0, 0, .8); user-select: none; }
+  .panel { position: absolute; background: rgba(6, 20, 32, .55); border: 1px solid rgba(120, 220, 255, .35);
+    border-radius: 8px; padding: 8px 12px; backdrop-filter: blur(2px); }
+  .panel .label { font-size: 10px; letter-spacing: .18em; color: #8fd8ff; opacity: .85; }
+  .panel .value { font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .panel .unit { font-size: 11px; color: #a8d8ef; margin-left: 3px; }
+  #alt { top: 14px; left: 14px; }
+  #spd { top: 14px; left: 150px; }
+  #hdg { top: 14px; left: 286px; }
+  #scoreBox { top: 14px; right: 14px; text-align: right; }
+  #scoreBox .value { color: #ffd76a; }
+  #mission { top: 86px; right: 14px; text-align: right; max-width: 300px; }
+  #mission .value { font-size: 15px; font-weight: 600; color: #ffe9a8; }
+  #mission .sub { font-size: 12px; color: #cfeaff; margin-top: 2px; }
+  #horizonBox { left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px; }
+  #horizon { display: block; }
+  #throttleBox { left: 14px; bottom: 16px; width: 150px; }
+  .bar { height: 10px; background: rgba(255,255,255,.14); border-radius: 5px; overflow: hidden; margin-top: 5px; }
+  .bar > div { height: 100%; border-radius: 5px; }
+  #thrFill { background: linear-gradient(90deg, #37b6ff, #7df0ff); width: 60%; }
+  #fuelFill { background: linear-gradient(90deg, #ffb347, #ffd76a); width: 100%; }
+  #hullFill { background: linear-gradient(90deg, #5ee87a, #a5f2b6); width: 100%; }
+  #thrBox .row, #fuelBox .row, #hullBox .row { display: flex; justify-content: space-between; font-size: 11px; color: #bfe6ff; }
+  #fuelBox { left: 14px; bottom: 118px; width: 150px; }
+  #hullBox { left: 14px; bottom: 172px; width: 150px; }
+  #compass { top: 14px; left: 50%; transform: translateX(-50%); width: 340px; text-align: center;
+    padding: 6px 10px 8px; }
+  #compassTape { font-family: "Consolas", monospace; font-size: 14px; letter-spacing: .28em; color: #bfe6ff; }
+  #compassHdg { font-size: 20px; font-weight: 700; }
+  #ringArrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #ringArrow .ptr { position: absolute; left: -16px; top: -52px; width: 32px; height: 32px;
+    font-size: 26px; line-height: 32px; text-align: center; color: #ffb347;
+    text-shadow: 0 0 10px rgba(255, 179, 71, .9); }
+  #ringArrow .dist { position: absolute; left: -40px; top: -24px; width: 80px; text-align: center;
+    font-size: 13px; font-weight: 700; color: #ffd76a; }
+  #centerMsg { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+    font-size: 34px; font-weight: 800; color: #fff; text-align: center; letter-spacing: .04em;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, .9); }
+  #centerSub { position: absolute; left: 50%; top: calc(34% + 44px); transform: translateX(-50%);
+    font-size: 16px; color: #cfeaff; text-align: center; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 12, 20, .45); pointer-events: none; }
+  #overlayCard { background: rgba(6, 22, 36, .88); border: 1px solid rgba(120, 220, 255, .4);
+    border-radius: 14px; padding: 28px 36px; max-width: 560px; color: #eaf7ff; text-align: center;
+    box-shadow: 0 12px 60px rgba(0, 0, 0, .6); }
+  #overlayCard h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: .06em; color: #ffd76a; }
+  #overlayCard h2 { margin: 0 0 14px; font-size: 15px; font-weight: 400; letter-spacing: .28em; color: #8fd8ff; }
+  #overlayCard p { margin: 8px 0; font-size: 14px; line-height: 1.55; color: #d6efff; }
+  #overlayCard .keys { font-family: "Consolas", monospace; font-size: 12.5px; color: #a8d8ef; }
+  #overlayCard .big { font-size: 19px; font-weight: 700; color: #fff; margin-top: 14px; }
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(2, 8, 16, .42) 100%); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .warn { color: #ff7a6e !important; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Ridge Runner: fly the bush plane through the rings and land on the mountain airstrip"></canvas>
+<div id="hud">
+  <div class="panel" id="alt"><div class="label">ALTITUDE</div><div><span class="value" id="altVal">0</span><span class="unit">ft</span></div></div>
+  <div class="panel" id="spd"><div class="label">AIRSPEED</div><div><span class="value" id="spdVal">0</span><span class="unit">kt</span></div></div>
+  <div class="panel" id="hdg"><div class="label">HEADING</div><div><span class="value" id="hdgVal">000°</span></div></div>
+  <div class="panel" id="compass"><div id="compassHdg">000°</div><div id="compassTape">N&nbsp;&nbsp;045&nbsp;&nbsp;E&nbsp;&nbsp;135&nbsp;&nbsp;S&nbsp;&nbsp;225&nbsp;&nbsp;W&nbsp;&nbsp;315</div></div>
+  <div class="panel" id="scoreBox"><div class="label">SCORE</div><div><span class="value" id="scoreVal">0</span></div><div class="label" id="ringVal">RINGS 0 / 8</div></div>
+  <div class="panel" id="mission"><div class="label">MISSION</div><div class="value" id="missionVal">Fly through the rings</div><div class="sub" id="missionSub">Then land on the Pine Creek airstrip</div></div>
+  <div class="panel" id="hullBox"><div class="row"><span>HULL</span><span id="hullPct">100%</span></div><div class="bar"><div id="hullFill"></div></div></div>
+  <div class="panel" id="fuelBox"><div class="row"><span>FUEL</span><span id="fuelPct">100%</span></div><div class="bar"><div id="fuelFill"></div></div></div>
+  <div class="panel" id="throttleBox"><div class="row"><span>THROTTLE</span><span id="thrPct">60%</span></div><div class="bar"><div id="thrFill"></div></div></div>
+  <div class="panel" id="horizonBox"><canvas id="horizon" width="220" height="120"></canvas></div>
+  <div id="ringArrow"><div class="ptr" id="ringPtr">▲</div><div class="dist" id="ringDist"></div></div>
+  <div id="centerMsg"></div>
+  <div id="centerSub"></div>
+</div>
+<div id="overlay"><div id="overlayCard"></div></div>
+<div id="vignette"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
